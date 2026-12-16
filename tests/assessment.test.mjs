@@ -17,3 +17,28 @@ test('twenty primary readings complete ten days',()=>assert.deepEqual(stats(Arra
 test('forty readings including repeats still count as ten days',()=>assert.deepEqual(stats(Array.from({length:10},(_,i)=>[r(i+1,'07:00'),r(i+1,'07:01'),r(i+1,'21:00'),r(i+1,'21:01')]).flat()),{days:10,slots:20,readings:40}));
 test('ten mornings alone cannot complete the assessment',()=>assert.equal(stats(Array.from({length:10},(_,i)=>r(i+1,'07:00'))).days,0));
 test('DASH is inline and empty assessment forms are progressive',()=>{assert.ok(script.includes('educationStrip()'));assert.ok(!script.includes('.showModal()'));assert.ok(!script.includes('while(drafts.length<10)'));});
+
+test('four patient navigation destinations with one measurement entry',()=>{
+  const nav=lines.find(x=>x.startsWith('function nav(){'));
+  assert.ok(nav);
+  assert.deepEqual([...nav.matchAll(/\['(home|add|history|reading|more)',t\(/g)].map(m=>m[1]),['home','history','reading','more']);
+  assert.ok(script.includes("p=p==='add'?'home':p"));
+});
+test('onboarding cards have no decorative icons',()=>{
+  const onboard=lines.find(x=>x.startsWith('function onboard(){'));
+  assert.ok(onboard);
+  assert.ok(!onboard.includes('class="mark"'));
+  assert.ok(!onboard.includes('<svg'));
+  assert.ok(onboard.includes('mode:assessment')&&onboard.includes('mode:routine'));
+});
+test('secondary pages stay accessible under their parent tabs',()=>{
+  const navgroup=lines.find(x=>x.startsWith('function navGroup('));
+  assert.ok(navgroup);
+  const context=vm.createContext({});
+  new vm.Script(navgroup+';globalThis.group=navGroup;').runInContext(context);
+  assert.equal(context.group('reports'),'history');
+  assert.equal(context.group('guide'),'reading');
+  assert.equal(context.group('dash'),'reading');
+  assert.equal(context.group('settings'),'more');
+  assert.equal(context.group('id'),'more');
+});
