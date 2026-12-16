@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.*
+*.sql.enc
+roles.sql
+schema.sql
+data.sql
