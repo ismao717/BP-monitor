@@ -42,3 +42,15 @@ test('secondary pages stay accessible under their parent tabs',()=>{
   assert.equal(context.group('settings'),'more');
   assert.equal(context.group('id'),'more');
 });
+
+test('selected morning session is preserved even with an evening timestamp',()=>{
+  assert.deepEqual(stats([{...r(1,'21:00'),assessment_part:'morning'},{...r(1,'07:00'),assessment_part:'evening'}]),{days:1,slots:2,readings:2});
+});
+test('same chosen session at different times does not complete a full day',()=>{
+  assert.deepEqual(stats([{...r(1,'07:00'),assessment_part:'morning'},{...r(1,'21:00'),assessment_part:'morning'}]),{days:0,slots:1,readings:2});
+});
+test('timestamp is independent from selected session in save flow',()=>{
+  assert.ok(!script.includes('part!==activePart'));
+  assert.ok(script.includes("rpc('save_slotted_reading',args)"));
+  assert.ok(script.includes('p_at:dt.toISOString()'));
+});
