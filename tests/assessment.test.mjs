@@ -54,3 +54,46 @@ test('timestamp is independent from selected session in save flow',()=>{
   assert.ok(script.includes("rpc('save_slotted_reading',args)"));
   assert.ok(script.includes('p_at:dt.toISOString()'));
 });
+
+test('daily recording sections are independent and repeats expand only on request', async () => {
+  const context=vm.createContext({document:{querySelector:()=>null},navigator:{language:'en'},crypto:globalThis.crypto,clearTimeout,setTimeout,confirm:()=>true,alert:()=>{}});
+  const appScript=script.slice(0,script.indexOf("window.addEventListener('beforeunload'"));
+  new vm.Script(appScript+"\nrender=()=>{}; globalThis.run=async()=>{api=demoApi();profile=api.profile();await rpc('set_mode',{p_mode:'assessment'});await loadPatient();activeDay=localDate().slice(0,10);activePart='morning';return assessment()};").runInContext(context);
+  let html=await context.run();
+  assert.match(html,/id="measurement-morning"/);
+  assert.match(html,/id="measurement-evening"/);
+  assert.doesNotMatch(html,/slot-tabs|slot-tab /);
+  assert.equal((html.match(/data-reading="/g)||[]).length,1);
+  assert.match(html,/data-act="slot:evening"/);
+  await new vm.Script("drafts[0].s='123';drafts[0].d='78';saveDraft(drafts[0])").runInContext(context);
+  html=new vm.Script('assessment()').runInContext(context);
+  assert.equal((html.match(/data-reading="/g)||[]).length,0);
+  assert.match(html,/data-act="repeat:morning"/);
+  assert.match(html,/Wait at least 1 minute/);
+  new vm.Script("chooseSlot('evening');assessment()").runInContext(context);
+  await new vm.Script("drafts[0].s='125';drafts[0].d='80';saveDraft(drafts[0])").runInContext(context);
+  html=new vm.Script('assessment()').runInContext(context);
+  assert.match(html,/1 of 10 days complete/);
+  assert.equal((html.match(/class="measurement-complete"/g)||[]).length,2);
+  html=new vm.Script("chooseSlot('morning',activeDay,true);assessment()").runInContext(context);
+  assert.equal((html.match(/data-reading="/g)||[]).length,1);
+  assert.match(html,/Skip second reading/);
+  await new vm.Script("drafts[0].s='126';drafts[0].d='81';saveDraft(drafts[0])").runInContext(context);
+  html=new vm.Script('assessment()').runInContext(context);
+  assert.match(html,/1 of 10 days complete/);
+  assert.match(html,/Repeat reading/);
+  assert.doesNotMatch(html,/data-act="repeat:morning"/);
+  assert.match(html,/data-act="repeat:evening"/);
+  html=new vm.Script("lang='ar';assessment()").runInContext(context);
+  assert.match(html,/الصباح/);
+  assert.match(html,/المساء/);
+  assert.match(html,/تم إكمال 1 من 10 أيام/);
+});
+
+test('blank reading prepopulates selected date without creating an unsaved draft',()=>{
+  const context=vm.createContext({document:{querySelector:()=>null},navigator:{language:'en'},crypto:globalThis.crypto});
+  new vm.Script(script.slice(0,script.indexOf("window.addEventListener('beforeunload'"))).runInContext(context);
+  const value=new vm.Script("profile={patient:{mode:'assessment'}};activeDay='2026-01-01';drafts=[blank()];[draftDate(drafts[0]),unsaved()]").runInContext(context);
+  assert.ok(value[0].startsWith('2026-01-01T'));
+  assert.equal(value[1],false);
+});
