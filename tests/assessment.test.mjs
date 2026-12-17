@@ -97,3 +97,39 @@ test('blank reading prepopulates selected date without creating an unsaved draft
   assert.ok(value[0].startsWith('2026-01-01T'));
   assert.equal(value[1],false);
 });
+
+test('all measurement advice is preserved in three localized expandable groups',()=>{
+  const context=vm.createContext({document:{querySelector:()=>null},navigator:{language:'en'},crypto:globalThis.crypto});
+  new vm.Script(script.slice(0,script.indexOf("window.addEventListener('beforeunload'"))).runInContext(context);
+  const english=new vm.Script('guide()').runInContext(context);
+  assert.equal((english.match(/class="guide-group"/g)||[]).length,3);
+  assert.equal((english.match(/class="guide-topic"/g)||[]).length,6);
+  assert.match(english,/Choose a cuff that fits your upper arm/);
+  assert.match(english,/Do not watch television/);
+  assert.match(english,/before taking your morning medications/);
+  assert.match(english,/Share your measurements with your treating physician/);
+  assert.match(english,/assets\/illustrations\/device.webp/);
+  assert.match(english,/assets\/illustrations\/posture.webp/);
+  assert.doesNotMatch(english,/<svg/);
+  const arabic=new vm.Script("lang='ar';guide()").runInContext(context);
+  assert.match(arabic,/الاستعداد للقياس/);
+  assert.match(arabic,/لا تشاهد التلفاز/);
+  assert.match(arabic,/alt="رسم توضيحي لمريض/);
+  assert.doesNotMatch(arabic,/<svg/);
+  const education=new vm.Script('educationStrip()').runInContext(context);
+  assert.doesNotMatch(education,/<svg|<img/);
+  assert.match(education,/nav:dash/);
+  assert.match(education,/nav:hypertension/);
+});
+test('education artwork and self-hosted fonts exist and build preserves them',()=>{
+  for (const name of ['device','posture','dash']){
+    const image = readFileSync(new URL('../assets/illustrations/'+name+'.webp',import.meta.url));
+    assert.equal(image.subarray(0,4).toString(),'RIFF');
+    assert.equal(image.subarray(8,12).toString(),'WEBP');
+  }
+  for (const name of ['noto-sans-regular','noto-sans-bold','noto-sans-arabic-regular','noto-sans-arabic-bold']){
+    assert.equal(readFileSync(new URL('../assets/fonts/'+name+'.woff',import.meta.url)).subarray(0,4).toString(),'wOFF');
+    assert.ok(html.includes('./assets/fonts/'+name+'.woff'));
+  }
+  assert.match(readFileSync(new URL('../build.mjs',import.meta.url),'utf8'),/cp\('assets','dist\/assets'/);
+});

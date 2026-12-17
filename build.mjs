@@ -12,6 +12,7 @@ const original="const cfg={url:'',key:'',providers:[],email:false,magic:false,co
 if(!script[1].includes(original)) throw Error('Configuration marker missing');
 await mkdir('dist',{recursive:true});
 await cp('public','dist',{recursive:true});
+await cp('assets','dist/assets',{recursive:true});
 await writeFile('dist/index.html',input.replace(style[0],'<link rel="stylesheet" href="/style.css">').replace(script[0],'<script type="module" src="/app.js"></script>'));
 await writeFile('dist/style.css',style[1]);
 await writeFile('dist/app.js',script[1].replace(original,'const cfg='+JSON.stringify(cfg)+';'));
